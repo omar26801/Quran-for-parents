@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>حفظ القرآن</title>
+<style>
+@font-face { font-family: 'Uthmanic Hafs'; src: url('fonts/uthmanic-hafs.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Scheherazade New'; src: url('fonts/scheherazade-new-700.woff2') format('woff2'); font-weight: 700; }
+
+/* The look is a printed mushaf: green cloth cover, gold tooling, cream pages. */
+:root {
+  --green: #0E4A35; --green-dark: #0A3526; --gold: #D8B45C; --gold-ink: #7A5810; --gold-line: #D9C48B;
+  --page: #FFF8E4; --ink: #12100A; --on-gold: #10291F;
+  --quran: 'Uthmanic Hafs', serif;
+}
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--green); color: var(--page); font: 700 21px/1.4 'Scheherazade New', 'Noto Naskh Arabic', serif; -webkit-user-select: none; user-select: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+button:focus-visible { outline: 3px solid #C77700; outline-offset: -3px; }
+button:disabled { opacity: .4; cursor: default; }
+h1, h2 { margin: 0; font-weight: 700; }
+small { display: block; font-size: inherit; }
+svg { display: block; flex: none; }
+[hidden] { display: none !important; }
+.screen { height: 100%; display: flex; flex-direction: column; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+
+/* Home: cover, reciter, surah squares */
+.cover { position: relative; margin: 14px 14px 6px; height: 112px; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--gold); }
+.cover h1 { font-size: 46px; line-height: 1.3; color: var(--gold); padding-bottom: 6px; }
+.corner { position: absolute; top: 3px; left: 3px; }
+.corner:nth-child(2) { left: auto; right: 3px; transform: scaleX(-1); }
+.corner:nth-child(3) { top: auto; bottom: 3px; transform: scaleY(-1); }
+.corner:nth-child(4) { top: auto; left: auto; bottom: 3px; right: 3px; transform: scale(-1); }
+.who { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 16px 12px; text-align: start; font-size: 23px; line-height: 1.3; }
+.who span { flex: 1; }
+.who small { font-size: 19px; }
+.who em { font-style: normal; font-size: 21px; color: var(--gold); border-bottom: 1.5px solid var(--gold); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr)); gap: 12px; padding: 0 14px 24px; }
+.tile { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--page); color: var(--green); outline: 1.5px solid #B8913A; outline-offset: -7px; }
+.tile:active { background: #F2E3B8; }
+.tile b { font-size: 38px; line-height: 1.4; white-space: nowrap; }
+.tile b.long { font-size: 32px; line-height: 1.6; }
+.tile span { font-size: 25px; line-height: 1.2; color: var(--gold-ink); }
+.tile.add { background: none; color: var(--gold); outline-offset: -1px; font-size: 22px; gap: 8px; padding: 0 14px; text-align: center; }
+.tile.add:active { background: var(--green-dark); }
+@media (max-width: 485px) { .tile.add.wide { grid-column: 1 / -1; aspect-ratio: auto; height: 88px; flex-direction: row; } }
+
+/* Lists: choosing surahs, choosing the reciter */
+.list-head { display: flex; align-items: center; flex: none; padding: 12px 16px; }
+.list-head h2 { flex: 1; font-size: 35px; line-height: 1.3; color: var(--gold); }
+.ok { width: 96px; height: 54px; background: var(--gold); color: var(--on-gold); font-size: 26px; }
+.list { background: var(--page); color: var(--on-gold); }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 74px; padding: 4px 16px; border-bottom: 1px solid var(--gold-line); text-align: start; }
+.row .n { width: 46px; flex: none; font-size: 24px; color: var(--gold-ink); }
+.row b { flex: 1; font-size: 30px; line-height: 1.3; }
+.row small { font-size: 20px; }
+.mark { width: 42px; height: 42px; flex: none; display: flex; align-items: center; justify-content: center; border: 2px solid var(--green); }
+.mark.round { border-radius: 50%; }
+.row.on .mark { background: var(--green); color: var(--page); }
+
+/* Reader */
+.head { display: flex; align-items: center; flex: none; height: 68px; padding-inline: 8px 16px; }
+.back { display: flex; align-items: center; gap: 2px; height: 100%; flex: none; }
+.head h1 { flex: 1; text-align: end; font-size: 35px; line-height: 1.3; color: var(--gold); white-space: nowrap; }
+.bar { position: relative; flex: none; height: 9px; background: var(--green-dark); }
+.fill { position: absolute; inset: 0 0 0 auto; width: 0; background: var(--gold); transition: width .3s; }
+.page { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--page); color: var(--ink); }
+.info { display: flex; flex: none; gap: 10px; min-height: 34px; padding: 4px 16px 0; font-size: 22px; color: var(--green); }
+.info span { flex: 1; }
+.info em { font-style: normal; color: var(--gold-ink); }
+.notice { flex: none; margin: 4px 14px 0; padding: 8px 12px; font-size: 21px; line-height: 1.45; background: #F2E3B8; color: var(--on-gold); }
+.notice.error { background: #F6D9C9; color: #7A2410; }
+/* The card takes all the free height; a long ayah scrolls inside it, following the reciter. */
+.ayah-card { position: relative; display: flex; padding: 2px 14px; }
+.ayah { margin: auto; font-family: var(--quran); font-weight: 400; line-height: 1.86; text-align: center; overflow-wrap: break-word; }
+.w { padding: 0 1px; }
+.w.on { color: #0B6B46; background: linear-gradient(transparent 80%, var(--gold) 80% 85%, transparent 85%); }
+.size { display: flex; align-items: stretch; flex: none; height: 52px; border-top: 1px solid var(--gold-line); color: var(--green); padding-inline-start: 14px; }
+.size span { flex: 1 0 94px; align-self: center; font-size: 20px; white-space: nowrap; }
+.size button { flex: 1 1 70px; display: flex; align-items: center; justify-content: center; gap: 4px; border-inline-start: 1px solid var(--gold-line); }
+.size i { font-style: normal; line-height: 1; }
+.size .dl { flex: 1.6 1 104px; font-size: 21px; gap: 5px; }
+.size .dl:disabled { opacity: 1; }
+.repeat { display: flex; flex: none; height: 54px; margin: 12px 14px 0; border: 1.5px solid var(--gold); font-size: 22px; }
+.repeat > * + * { border-inline-start: 1.5px solid var(--gold); }
+.repeat button { display: flex; align-items: center; justify-content: center; }
+#once { width: 74px; }
+#three { width: 92px; }
+.custom { flex: 1; display: flex; }
+.custom button { flex: 0 0 52px; }
+.custom #count { flex: 1; font-size: 27px; }
+.repeat .on { background: var(--gold); color: var(--on-gold); }
+.controls { display: flex; align-items: center; justify-content: space-around; flex: none; height: 112px; }
+.nav { width: 96px; display: flex; flex-direction: column; align-items: center; font-size: 22px; line-height: 1.3; }
+.play { width: 84px; height: 84px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--gold); color: #0E3A2A; box-shadow: 0 0 0 3px var(--green), 0 0 0 4.5px var(--gold); }
+.play:active { background: #C49E45; }
+/* Short phones: give the height back to the ayah. */
+@media (max-height: 640px) {
+  .cover { height: 92px; } .cover h1 { font-size: 40px; }
+  .head { height: 54px; } .head h1 { font-size: 31px; }
+  .size { height: 46px; } .repeat { height: 48px; margin-top: 9px; }
+  .controls { height: 88px; } .play { width: 68px; height: 68px; }
+}
+@media (max-width: 345px) {
+  .tile b { font-size: 33px; } .tile b.long { font-size: 27px; } .head h1 { font-size: 29px; }
+  #once { width: 58px; } #three { width: 78px; } .custom button { flex-basis: 46px; } .info { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+</style>
+</head>
+<body>
+
+<section class="screen" id="home">
+  <div class="scroll">
+    <header class="cover" id="cover"><h1>حفظ القرآن</h1></header>
+    <button class="who" id="reciterBtn"><span id="reciterName"></span><em>تغيير القارئ</em></button>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+
+<section class="screen" id="edit" hidden>
+  <header class="list-head"><h2>اختيار السور</h2><button class="ok" id="done">تم</button></header>
+  <div class="scroll list" id="list"></div>
+</section>
+
+<section class="screen" id="reciters" hidden>
+  <header class="list-head"><h2>اختيار القارئ</h2><button class="ok" id="recitersDone">تم</button></header>
+  <div class="scroll list" id="reciterList"></div>
+</section>
+
+<section class="screen" id="reader" hidden>
+  <header class="head"><button class="back" id="back"></button><h1 id="surahTitle"></h1></header>
+  <div class="bar" role="progressbar" aria-label="التقدم في السورة" aria-valuemin="0" aria-valuemax="100" id="bar"><div class="fill" id="fill"></div></div>
+  <div class="page">
+    <div class="info"><span id="pos"></span><em id="repLabel"></em></div>
+    <div class="notice" id="notice" role="status" hidden></div>
+    <div class="scroll ayah-card" id="ayahCard"><p class="ayah" id="ayah"></p></div>
+    <div class="size" role="group" aria-label="حجم الخط">
+      <span>حجم الخط</span>
+      <button id="smaller" aria-label="تصغير الخط"></button>
+      <button id="bigger" aria-label="تكبير الخط"></button>
+      <button class="dl" id="dlBtn" hidden></button>
+    </div>
+  </div>
+  <div class="repeat" role="group" aria-label="تكرار كل آية">
+    <button id="once">مرة</button>
+    <button id="three">٣ مرات</button>
+    <div class="custom" id="custom">
+      <button id="less" aria-label="تكرار أقل"></button>
+      <button id="count"></button>
+      <button id="more" aria-label="تكرار أكثر"></button>
+    </div>
+  </div>
+  <div class="controls">
+    <button class="nav" id="prev"></button>
+    <button class="play" id="play"></button>
+    <button class="nav" id="next"></button>
+  </div>
+</section>
+
+<script src="quran.js"></script>
+<script>
+// Per-ayah recordings from everyayah.com, named SSSAAA.mp3. Each folder is the recording quran-align timed, so the
+// word timings match it. Audio streams from everyayah, unless the surah was downloaded into the app (then it is served from audio/<reciter>/ and works offline).
+var RECITERS = {
+  husary_muallim: { name: 'محمود خليل الحصري', style: 'المصحف المعلّم', folders: ['Husary_Muallim_128kbps'] },
+  husary: { name: 'محمود خليل الحصري', style: 'مرتّل', folders: ['Husary_64kbps'] },
+  minshawy_murattal: { name: 'محمد صديق المنشاوي', style: 'مرتّل', folders: ['Minshawy_Murattal_128kbps'] },
+  minshawy_mujawwad: { name: 'محمد صديق المنشاوي', style: 'مجوّد', folders: ['Minshawy_Mujawwad_192kbps'] },
+  abdulbasit_murattal: { name: 'عبدالباسط عبدالصمد', style: 'مرتّل', folders: ['Abdul_Basit_Murattal_64kbps'] },
+  abdulbasit_mujawwad: { name: 'عبدالباسط عبدالصمد', style: 'مجوّد', folders: ['Abdul_Basit_Mujawwad_128kbps'] },
+  alafasy: { name: 'مشاري راشد العفاسي', style: 'مرتّل', folders: ['Alafasy_128kbps'] },
+  sudais: { name: 'عبدالرحمن السديس', style: 'مرتّل', folders: ['Abdurrahmaan_As-Sudais_192kbps'] },
+  shuraim: { name: 'سعود الشريم', style: 'مرتّل', folders: ['Saood_ash-Shuraym_128kbps'] },
+  shatri: { name: 'أبو بكر الشاطري', style: 'مرتّل', folders: ['Abu_Bakr_Ash-Shaatree_128kbps'] },
+  rifai: { name: 'هاني الرفاعي', style: 'مرتّل', folders: ['Hani_Rifai_192kbps'] },
+  tablawi: { name: 'محمد الطبلاوي', style: 'مرتّل', folders: ['Mohammad_al_Tablaway_128kbps'] }
+};
+var DEFAULT_RECITER = 'husary_muallim';
+var DEFAULT_SURAHS = [1, 103, 108, 112, 113, 114];
+var FONT_SIZES = [32, 38, 44, 52, 62];
+var MAX_REPEAT = 10;
+var NUM_RE = /[\s ]*[٠-٩]+$/;
+var bridge = window.AndroidApp || null;
+
+
+function line(d, size, width) {
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (width || 2.6) + '" stroke-linecap="square" aria-hidden="true"><path d="' + d + '"/></svg>';
+}
+function solid(d, size) { return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>'; }
+var RIGHT = 'M9 5l7 7-7 7', LEFT = 'M15 5l-7 7 7 7', PLUS = 'M12 5v14M5 12h14', MINUS = 'M5 12h14', CHECK = 'M5 12.5l5 5L19.5 7', DOWN = 'M12 4v11M7 10.5l5 5 5-5M4 20.5h16';
+var PLAY_SVG = solid('M7 4v16l13-8z', 46);
+var PAUSE_SVG = solid('M6 4h4.5v16H6zM13.5 4H18v16h-4.5z', 46);
+var CORNER = '<svg class="corner" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M2 34V2h32M7 34C7 24 12 22 12 12 22 12 24 7 34 7" fill="none" stroke="#D8B45C" stroke-width="1.8"/><circle cx="7.5" cy="7.5" r="2" fill="#D8B45C"/></svg>';
+
+function ar(n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
+function pad3(n) { return ('00' + n).slice(-3); }
+function $(id) { return document.getElementById(id); }
+function load(key, fallback) { try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; } }
+function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+
+function between(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+
+var state = {
+  screen: 'home',
+  selected: load('selectedSurahs', DEFAULT_SURAHS),
+  // 'one', 'three' or 'custom'. Versions before 2.0 saved only the number 1 or 3, under 'repeat'.
+  mode: load('repeatMode', load('repeat', 3) === 1 ? 'one' : 'three'),
+  custom: between(+load('repeatCustom', 5) || 5, 1, MAX_REPEAT),
+  size: between(+load('fontSize', 2) || 0, 0, FONT_SIZES.length - 1),
+  reciter: RECITERS[load('reciter', DEFAULT_RECITER)] ? load('reciter', DEFAULT_RECITER) : DEFAULT_RECITER,
+  places: load('places', {}),   // last ayah index reached in each surah
+  surah: 1, idx: 0, rep: 1,
+  playing: false, waiting: false,
+  error: ''                     // '', 'play' or 'download'
+};
+function repeats() { return state.mode === 'one' ? 1 : state.mode === 'three' ? 3 : state.custom; }
+
+var audio = new Audio();
+audio.preload = 'auto';
+var preloader = new Audio();
+preloader.preload = 'auto';
+var sourceIdx = 0;     // which of sourcesFor(item) is playing
+var playToken = 0;     // changes whenever playback starts or stops, so late callbacks can tell they are stale
+var blobUrl = '';
+var waitTimer = 0;
+var downloads = {};    // 'reciter:surah' -> { done, total, failed, running }
+
+// The items shown one at a time: the basmala before every surah except Al-Fatiha (where it is ayah 1) and At-Tawbah, then each ayah.
+function itemsFor(surah) {
+  var verses = window.QURAN[surah - 1][1];
+  var items = [];
+  if (surah !== 1 && surah !== 9) items.push({ text: window.QURAN[0][1][0].replace(NUM_RE, ''), num: 0, s: 1, a: 1 });
+  verses.forEach(function (t, i) { items.push({ text: t, num: i + 1, s: surah, a: i + 1 }); });
+  return items;
+}
+function fileFor(item) { return pad3(item.s) + pad3(item.a) + '.mp3'; }
+function filesFor(surah) { return itemsFor(surah).map(fileFor); }
+function onlineBases(rid) { return RECITERS[rid].folders.map(function (f) { return 'https://everyayah.com/data/' + f + '/'; }); }
+function sourcesFor(item) {
+  var list = [];
+  if (isDownloaded(state.reciter, state.surah)) list.push({ url: 'audio/' + state.reciter + '/' + fileFor(item), local: true });
+  return list.concat(onlineBases(state.reciter).map(function (b) { return { url: b + fileFor(item) }; }));
+}
+
+// ---- downloads (only inside the Android app)
+function dlKey(rid, surah) { return rid + ':' + surah; }
+function isDownloaded(rid, surah) {
+  if (!bridge) return false;
+  var d = downloads[dlKey(rid, surah)];
+  if (!d) {
+    var files = filesFor(surah);
+    var n = 0;
+    try { n = bridge.countDownloaded(rid, files.join(',')); } catch (e) {}
+    d = downloads[dlKey(rid, surah)] = { done: n, total: files.length, failed: false, running: false };
+  }
+  return d.done >= d.total;
+}
+function startDownload() {
+  var key = dlKey(state.reciter, state.surah);
+  var files = filesFor(state.surah);
+  downloads[key] = { done: 0, total: files.length, failed: false, running: true };
+  state.error = '';
+  bridge.download(key, state.reciter, onlineBases(state.reciter).join(','), files.join(','));
+  renderReader();
+}
+window.onDownloadProgress = function (key, done, total, failed) {
+  downloads[key] = { done: done, total: total, failed: failed, running: !failed && done < total };
+  if (state.screen !== 'reader' || key !== dlKey(state.reciter, state.surah)) return;
+  if (failed) state.error = 'download';
+  renderDownload();
+  renderNotice();
+};
+function renderDownload() {
+  var b = $('dlBtn');
+  b.hidden = !bridge;
+  if (!bridge) return;
+  var done = isDownloaded(state.reciter, state.surah);
+  var d = downloads[dlKey(state.reciter, state.surah)];
+  b.disabled = done || d.running;
+  if (done) { b.innerHTML = line(CHECK, 20, 3.2) + 'محمّلة'; b.setAttribute('aria-label', 'السورة محمّلة وتعمل بدون إنترنت'); }
+  else if (d.running) { b.textContent = ar(Math.floor(100 * d.done / d.total)) + '٪'; b.setAttribute('aria-label', 'جارٍ تحميل السورة'); }
+  else { b.innerHTML = line(DOWN, 22) + 'تحميل'; b.setAttribute('aria-label', 'تحميل السورة للاستماع بدون إنترنت'); }
+}
+
+// ---- word timings (window.TIMINGS[reciter][surah-1][ayah-1] = flat [firstWord, afterLastWord, startMs, endMs, ...])
+window.TIMINGS = window.TIMINGS || {};
+var timingRequested = {};
+function loadTimings(rid) {
+  if (timingRequested[rid]) return;
+  timingRequested[rid] = true;
+  var sc = document.createElement('script');
+  sc.src = 'timings/' + rid + '.js';
+  document.head.appendChild(sc);
+}
+function timingsFor(item) {
+  var t = window.TIMINGS[state.reciter];
+  return (t && t[item.s - 1] && t[item.s - 1][item.a - 1]) || null;
+}
+
+function show(id) {
+  stop();
+  state.screen = id;
+  ['home', 'edit', 'reciters', 'reader'].forEach(function (s) { $(s).hidden = s !== id; });
+  if (id === 'home') renderGrid();
+  if (id === 'edit') renderList();
+  if (id === 'reciters') renderReciters();
+  if (id === 'reader') { $('ayah').textContent = ''; renderReader(); }
+  window.scrollTo(0, 0);
+}
+
+function renderGrid() {
+  $('reciterName').innerHTML = RECITERS[state.reciter].name + '<small>' + RECITERS[state.reciter].style + '</small>';
+  var g = $('grid');
+  g.innerHTML = '';
+  state.selected.slice().sort(function (a, b) { return a - b; }).forEach(function (n) {
+    var name = window.QURAN[n - 1][0];
+    var b = document.createElement('button');
+    b.className = 'tile';
+    b.innerHTML = '<b' + (name.length > 7 ? ' class="long"' : '') + '>' + name + '</b><span>' + ar(n) + '</span>';
+    b.onclick = function () { openSurah(n); };
+    g.appendChild(b);
+  });
+  var add = document.createElement('button');
+  add.className = 'tile add' + (state.selected.length % 2 ? '' : ' wide');
+  add.innerHTML = line(PLUS, 34, 3) + 'إضافة أو إزالة سورة';
+  add.onclick = function () { show('edit'); };
+  g.appendChild(add);
+}
+
+function paintRow(b, on, html, round) {
+  b.className = 'row' + (on ? ' on' : '');
+  b.setAttribute('aria-pressed', on);
+  b.innerHTML = html + '<span class="mark' + (round ? ' round' : '') + '">' + (on ? line(CHECK, 28, 3.2) : '') + '</span>';
+}
+function renderList() {
+  var l = $('list');
+  l.innerHTML = '';
+  window.QURAN.forEach(function (s, i) {
+    var n = i + 1;
+    var b = document.createElement('button');
+    function paint() { paintRow(b, state.selected.indexOf(n) !== -1, '<span class="n">' + ar(n) + '</span><b>' + s[0] + '</b>'); }
+    b.onclick = function () {
+      var at = state.selected.indexOf(n);
+      if (at === -1) state.selected.push(n); else state.selected.splice(at, 1);
+      save('selectedSurahs', state.selected);
+      paint();
+    };
+    paint();
+    l.appendChild(b);
+  });
+}
+
+function renderReciters() {
+  var l = $('reciterList');
+  var top = l.scrollTop;
+  l.innerHTML = '';
+  Object.keys(RECITERS).forEach(function (rid) {
+    var b = document.createElement('button');
+    paintRow(b, rid === state.reciter, '<b>' + RECITERS[rid].name + '<small>' + RECITERS[rid].style + '</small></b>', true);
+    b.onclick = function () {
+      state.reciter = rid;
+      save('reciter', rid);
+      loadTimings(rid);
+      renderReciters();
+    };
+    l.appendChild(b);
+  });
+  l.scrollTop = top;
+}
+
+function openSurah(n) {
+  state.surah = n;
+  var items = itemsFor(n);
+  var last = state.places[n] || 0;
+  state.idx = last < items.length ? last : 0;
+  state.rep = 1;
+  state.error = '';
+  show('reader');
+}
+
+// One span per word so the word being recited can be coloured; the ayah number stays as text for the font's ayah mark.
+function renderAyahText(item) {
+  var p = $('ayah');
+  p.textContent = '';
+  var num = (item.text.match(NUM_RE) || [''])[0];
+  var words = item.text.replace(NUM_RE, '').split(' ');
+  words.forEach(function (w, i) {
+    if (i) p.appendChild(document.createTextNode(' '));
+    var sp = document.createElement('span');
+    sp.className = 'w';
+    sp.textContent = w;
+    p.appendChild(sp);
+  });
+  if (num) p.appendChild(document.createTextNode(num));
+  p.dataset.key = item.s + ':' + item.a + ':' + item.num;
+  activeWords = null;
+  $('ayahCard').scrollTop = 0;
+}
+
+function renderNotice() {
+  var n = $('notice');
+  var text = '';
+  if (state.error === 'download') text = 'تعذّر التحميل. تأكد من الإنترنت ثم اضغط «تحميل» مرة ثانية.';
+  else if (state.error) text = bridge ? 'تعذّر تشغيل الصوت. تأكد من الإنترنت، أو حمّل السورة لتسمعها بدونه.' : 'تعذّر تشغيل الصوت. تأكد من الإنترنت.';
+  else if (state.waiting) text = 'جارٍ إحضار الصوت من الإنترنت…';
+  n.className = 'notice' + (state.error ? ' error' : '');
+  n.textContent = text;
+  n.hidden = !text;
+}
+
+function renderReader() {
+  var items = itemsFor(state.surah);
+  var item = items[state.idx];
+  var total = window.QURAN[state.surah - 1][1].length;
+  $('surahTitle').textContent = 'سورة ' + window.QURAN[state.surah - 1][0];
+  $('ayah').style.fontSize = FONT_SIZES[state.size] + 'px';
+  if ($('ayah').dataset.key !== item.s + ':' + item.a + ':' + item.num || !$('ayah').firstChild) renderAyahText(item);
+
+  var pct = Math.round(100 * item.num / total);
+  $('fill').style.width = pct + '%';
+  $('bar').setAttribute('aria-valuenow', pct);
+  $('pos').textContent = item.num ? 'الآية ' + ar(item.num) + ' من ' + ar(total) : 'البسملة';
+  $('repLabel').textContent = item.num && repeats() > 1 ? 'المرة ' + ar(state.rep) + ' من ' + ar(repeats()) : '';
+
+  [['once', 'one'], ['three', 'three'], ['custom', 'custom']].forEach(function (p) { $(p[0]).classList.toggle('on', state.mode === p[1]); });
+  $('once').setAttribute('aria-pressed', state.mode === 'one');
+  $('three').setAttribute('aria-pressed', state.mode === 'three');
+  $('count').setAttribute('aria-pressed', state.mode === 'custom');
+  $('count').textContent = ar(state.custom);
+  $('count').setAttribute('aria-label', 'تكرار ' + ar(state.custom));
+  $('less').disabled = state.custom <= 1;
+  $('more').disabled = state.custom >= MAX_REPEAT;
+  $('smaller').disabled = state.size === 0;
+  $('bigger').disabled = state.size === FONT_SIZES.length - 1;
+
+  $('play').innerHTML = state.playing ? PAUSE_SVG : PLAY_SVG;
+  $('play').setAttribute('aria-label', state.playing ? 'إيقاف' : 'تشغيل');
+  $('prev').disabled = state.idx === 0;
+  $('next').disabled = state.idx >= items.length - 1;
+  renderDownload();
+  renderNotice();
+}
+
+// ---- following the reciter: colour the current word and keep it in view
+var activeWords = null;
+function highlight() {
+  var items = itemsFor(state.surah);
+  var segs = timingsFor(items[state.idx]);
+  var card = $('ayahCard');
+  if (!segs) {
+    // No word timings: scroll a long ayah evenly through the recording.
+    var range = card.scrollHeight - card.clientHeight;
+    if (range > 1 && audio.duration) card.scrollTop = range * Math.min(1, audio.currentTime / audio.duration);
+    return;
+  }
+  var t = audio.currentTime * 1000;
+  var from = -1, to = -1;
+  for (var i = 0; i < segs.length; i += 4) {
+    if (segs[i + 2] <= t) { from = segs[i]; to = segs[i + 1]; } else break;
+  }
+  var key = from + '-' + to;
+  if (key === activeWords) return;
+  activeWords = key;
+  var spans = $('ayah').querySelectorAll('.w');
+  var first = null;
+  for (var j = 0; j < spans.length; j++) {
+    var on = j >= from && j < to;
+    spans[j].classList.toggle('on', on);
+    if (on && !first) first = spans[j];
+  }
+  if (first) keepInView(first); else if (from < 0) card.scrollTop = 0;
+}
+function keepInView(word) {
+  var card = $('ayahCard');
+  var top = word.offsetTop, bottom = top + word.offsetHeight;
+  if (top < card.scrollTop + 8 || bottom > card.scrollTop + card.clientHeight - 8) {
+    card.scrollTo({ top: Math.max(0, top - card.clientHeight / 3), behavior: 'smooth' });
+  }
+}
+function clearHighlight() {
+  activeWords = null;
+  var spans = $('ayah').querySelectorAll('.w.on');
+  for (var j = 0; j < spans.length; j++) spans[j].classList.remove('on');
+}
+function tickLoop(token) {
+  if (!state.playing || token !== loopToken) return;
+  if (!audio.paused) highlight();
+  requestAnimationFrame(function () { tickLoop(token); });
+}
+var loopToken = 0;
+
+function remember() {
+  state.places[state.surah] = state.idx;
+  save('places', state.places);
+}
+
+function startAudio(url) {
+  audio.src = url;
+  var p = audio.play();
+  if (p && p.catch) p.catch(function () {});
+}
+function setWaiting(on) {
+  clearTimeout(waitTimer);
+  if (state.waiting !== on) { state.waiting = on; renderNotice(); }
+}
+function playCurrent(keepSource) {
+  var items = itemsFor(state.surah);
+  var item = items[state.idx];
+  if (!keepSource) sourceIdx = 0;
+  state.error = '';
+  setWaiting(false);
+  audio.pause();
+  var token = ++playToken;
+  var source = sourcesFor(item)[sourceIdx];
+  if (source.local) {
+    // Read a downloaded file into memory first: the app serves it as a plain stream, which the player cannot rewind for the next repeat.
+    fetch(source.url).then(function (r) {
+      if (!r.ok) throw new Error('missing');
+      return r.blob();
+    }).then(function (blob) {
+      if (token !== playToken) return;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      blobUrl = URL.createObjectURL(blob);
+      startAudio(blobUrl);
+    }).catch(function () { if (token === playToken) sourceFailed(); });
+  } else {
+    waitTimer = setTimeout(function () { if (token === playToken && state.playing) setWaiting(true); }, 1500);
+    startAudio(source.url);
+    var nextItem = items[state.idx + 1];
+    if (nextItem) { preloader.src = sourcesFor(nextItem)[0].url; preloader.load(); }
+  }
+  renderReader();
+  clearHighlight();
+}
+function sourceFailed() {
+  var item = itemsFor(state.surah)[state.idx];
+  if (sourceIdx < sourcesFor(item).length - 1) { sourceIdx++; playCurrent(true); return; }
+  stop();
+  state.error = 'play';
+  renderReader();
+}
+
+function stop() {
+  playToken++;
+  audio.pause();
+  state.playing = false;
+  setWaiting(false);
+  clearHighlight();
+}
+
+function step(delta) {
+  var items = itemsFor(state.surah);
+  var to = state.idx + delta;
+  if (to < 0 || to >= items.length) return;
+  state.idx = to;
+  state.rep = 1;
+  state.error = '';
+  remember();
+  if (state.playing) playCurrent(); else renderReader();
+}
+
+audio.addEventListener('ended', function () {
+  if (!state.playing) return;
+  var items = itemsFor(state.surah);
+  var item = items[state.idx];
+  clearHighlight();
+  if (item.num && state.rep < repeats()) {
+    state.rep++;
+    audio.currentTime = 0;
+    var p = audio.play();
+    if (p && p.catch) p.catch(function () {});
+    renderReader();
+  } else if (state.idx < items.length - 1) {
+    state.idx++;
+    state.rep = 1;
+    remember();
+    playCurrent();
+  } else {
+    // Finished the surah: stop and go back to its start for the next listen.
+    stop();
+    state.idx = 0;
+    state.rep = 1;
+    remember();
+    renderReader();
+  }
+});
+audio.addEventListener('playing', function () { setWaiting(false); });
+audio.addEventListener('error', function () { if (state.playing) sourceFailed(); });
+
+function setRepeat(mode, custom) {
+  state.mode = mode;
+  if (custom) state.custom = between(custom, 1, MAX_REPEAT);
+  state.rep = Math.min(state.rep, repeats());
+  save('repeatMode', state.mode);
+  save('repeatCustom', state.custom);
+  renderReader();
+}
+function setSize(delta) {
+  state.size = between(state.size + delta, 0, FONT_SIZES.length - 1);
+  save('fontSize', state.size);
+  renderReader();
+  var word = $('ayah').querySelector('.w.on');
+  if (word) keepInView(word);
+}
+
+$('cover').insertAdjacentHTML('afterbegin', CORNER + CORNER + CORNER + CORNER);
+$('back').innerHTML = line(RIGHT, 26) + 'رجوع';
+$('prev').innerHTML = line(RIGHT, 32) + 'السابقة';
+$('next').innerHTML = line(LEFT, 32) + 'التالية';
+$('less').innerHTML = line(MINUS, 24, 3);
+$('more').innerHTML = line(PLUS, 24, 3);
+$('smaller').innerHTML = '<i style="font-size: 20px">ع</i>' + line(MINUS, 16, 3);
+$('bigger').innerHTML = '<i style="font-size: 31px">ع</i>' + line(PLUS, 16, 3);
+
+$('done').onclick = function () { show('home'); };
+$('back').onclick = function () { show('home'); };
+$('reciterBtn').onclick = function () { show('reciters'); };
+$('recitersDone').onclick = function () { show('home'); };
+$('dlBtn').onclick = function () { startDownload(); };
+$('once').onclick = function () { setRepeat('one'); };
+$('three').onclick = function () { setRepeat('three'); };
+$('count').onclick = function () { setRepeat('custom'); };
+$('less').onclick = function () { setRepeat('custom', state.custom - 1); };
+$('more').onclick = function () { setRepeat('custom', state.custom + 1); };
+$('smaller').onclick = function () { setSize(-1); };
+$('bigger').onclick = function () { setSize(1); };
+$('prev').onclick = function () { step(-1); };
+$('next').onclick = function () { step(1); };
+$('play').onclick = function () {
+  if (state.playing) { stop(); renderReader(); return; }
+  state.playing = true;
+  state.rep = 1;
+  playCurrent();
+  tickLoop(++loopToken);
+};
+
+// Called from the Android activity.
+window.handleBack = function () {
+  if (state.screen === 'home') return false;
+  show('home');
+  return true;
+};
+window.appPaused = function () {
+  if (state.playing) { stop(); renderReader(); }
+};
+
+loadTimings(state.reciter);
+show('home');
+</script>
+</body>
+</html>
