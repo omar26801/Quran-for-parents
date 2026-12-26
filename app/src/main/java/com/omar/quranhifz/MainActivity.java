@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#FAF7F0"));
+        webView.setBackgroundColor(Color.parseColor("#0E4A35"));
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -196,7 +196,9 @@ public class MainActivity extends Activity {
     private void report(String key, int done, int total, boolean failed) {
         final String js = "window.onDownloadProgress && window.onDownloadProgress('" + key.replaceAll("[^A-Za-z0-9_:-]", "")
                 + "'," + done + "," + total + "," + failed + ")";
-        runOnUiThread(() -> webView.evaluateJavascript(js, null));
+        runOnUiThread(() -> {
+            if (!isDestroyed()) webView.evaluateJavascript(js, null);
+        });
     }
 
     @Override

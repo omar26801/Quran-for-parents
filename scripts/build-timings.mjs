@@ -39,11 +39,12 @@ console.log('timing files:', jsons.map((f) => path.basename(f)).join(', ') || 'n
 if (!jsons.length) { console.error('no quran-align .json files found'); process.exit(1); }
 
 // Some quran-align files have the aligner's crash messages pasted into the middle of the JSON array
-// (Sudais does), so if the file does not parse, keep every ayah object that does.
+// (Sudais does), so if the file does not parse, keep every ayah object that does. The aligner writes its keys in
+// alphabetical order, so an entry opens with "ayah".
 function readEntries(text) {
   try { return JSON.parse(text); } catch {}
   const entries = [];
-  const starts = /\{\s*"surah"/g;
+  const starts = /\{\s*"(?:ayah|surah)"/g;
   let m, from = 0;
   while ((m = starts.exec(text))) {
     if (m.index < from) continue;
@@ -93,4 +94,5 @@ for (const [rid, name] of Object.entries(RECITERS)) {
     `// Word timings for ${rid} from quran-align (${path.basename(file)}), CC-BY-4.0.\n` +
     `window.TIMINGS = window.TIMINGS || {};\nwindow.TIMINGS[${JSON.stringify(rid)}] = ${JSON.stringify(out)};\n`);
   console.log(`${rid}: ${path.basename(file)} -> ${kept} ayahs with timings, ${dropped} dropped`);
+  if (!kept) console.log(`::warning::${rid} has no word timings, so its words will not be coloured`);
 }
