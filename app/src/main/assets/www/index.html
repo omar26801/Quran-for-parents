@@ -69,8 +69,9 @@ svg { display: block; flex: none; }
 .bar { position: relative; flex: none; height: 9px; background: var(--green-dark); }
 .fill { position: absolute; inset: 0 0 0 auto; width: 0; background: var(--gold); transition: width .3s; }
 .page { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--page); color: var(--ink); }
-.info { display: flex; flex: none; gap: 10px; min-height: 34px; padding: 4px 16px 0; font-size: 22px; color: var(--green); }
+.info { display: flex; flex: none; gap: 10px; min-height: 34px; padding: 4px 16px 0; font-size: 22px; color: var(--green); white-space: nowrap; }
 .info span { flex: 1; }
+.info em { overflow: hidden; text-overflow: ellipsis; }
 .info em { font-style: normal; color: var(--gold-ink); }
 .notice { flex: none; margin: 4px 14px 0; padding: 8px 12px; font-size: 21px; line-height: 1.45; background: #F2E3B8; color: var(--on-gold); }
 .notice.error { background: #F6D9C9; color: #7A2410; }
@@ -407,10 +408,17 @@ function renderNotice() {
   var text = '';
   if (state.error === 'download') text = 'تعذّر التحميل. تأكد من الإنترنت ثم اضغط «تحميل» مرة ثانية.';
   else if (state.error) text = bridge ? 'تعذّر تشغيل الصوت. تأكد من الإنترنت، أو حمّل السورة لتسمعها بدونه.' : 'تعذّر تشغيل الصوت. تأكد من الإنترنت.';
-  else if (state.waiting) text = 'جارٍ إحضار الصوت من الإنترنت…';
   n.className = 'notice' + (state.error ? ' error' : '');
   n.textContent = text;
   n.hidden = !text;
+}
+
+// While the audio is on its way, the repeat count's place shows that instead: a line of its own would push the ayah down.
+function renderRepLabel() {
+  var item = itemsFor(state.surah)[state.idx];
+  var text = item.num && repeats() > 1 ? 'المرة ' + ar(state.rep) + ' من ' + ar(repeats()) : '';
+  if (state.waiting && !state.error) text = 'انتظر قليلًا…';
+  $('repLabel').textContent = text;
 }
 
 function renderReader() {
@@ -425,7 +433,7 @@ function renderReader() {
   $('fill').style.width = pct + '%';
   $('bar').setAttribute('aria-valuenow', pct);
   $('pos').textContent = item.num ? 'الآية ' + ar(item.num) + ' من ' + ar(total) : 'البسملة';
-  $('repLabel').textContent = item.num && repeats() > 1 ? 'المرة ' + ar(state.rep) + ' من ' + ar(repeats()) : '';
+  renderRepLabel();
 
   [['once', 'one'], ['three', 'three'], ['custom', 'custom']].forEach(function (p) { $(p[0]).classList.toggle('on', state.mode === p[1]); });
   $('once').setAttribute('aria-pressed', state.mode === 'one');
@@ -506,7 +514,7 @@ function startAudio(url) {
 }
 function setWaiting(on) {
   clearTimeout(waitTimer);
-  if (state.waiting !== on) { state.waiting = on; renderNotice(); }
+  if (state.waiting !== on) { state.waiting = on; renderRepLabel(); }
 }
 function playCurrent(keepSource) {
   var items = itemsFor(state.surah);
