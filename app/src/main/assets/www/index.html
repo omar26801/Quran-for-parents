@@ -111,6 +111,11 @@ svg { display: block; flex: none; }
   #once { width: 58px; } #three { width: 78px; } .custom button { flex-basis: 46px; } .info { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+/* The tap flash is switched off, so every button shows its own pressed state the moment a finger lands. */
+button { touch-action: manipulation; }
+.who:active, .back:active, .nav:active:not(:disabled), .repeat button:active:not(:disabled):not(.on) { background: var(--green-dark); }
+.row:active, .size button:active:not(:disabled) { background: #F2E3B8; }
+.ok:active { background: #C49E45; }
 </style>
 </head>
 <body>
