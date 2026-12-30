@@ -3,7 +3,10 @@ package com.omar.quranhifz;
 import android.app.Activity;
 import android.graphics.Color;
 import android.net.Uri;
+import android.graphics.Insets;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -12,6 +15,8 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.window.OnBackInvokedDispatcher;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -55,7 +60,25 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new LocalClient());
         webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new Bridge(), "AndroidApp");
-        setContentView(webView);
+
+        // From Android 15 the app draws behind the status and navigation bars. A green frame keeps
+        // the page clear of them, and the bars show the same green as the app.
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#0E4A35"));
+        root.addView(webView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        if (Build.VERSION.SDK_INT >= 30) {
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        setContentView(root);
+
+        // From Android 13 back goes through this callback; on Android 16 onBackPressed() is no longer called.
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
+        }
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
@@ -216,11 +239,14 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        // The page returns true when it handled back (e.g. went from a surah to the grid).
+        goBack();
+    }
+
+    // The page returns true when it handled back (e.g. went from a surah to the grid).
+    // On the grid, back leaves the app the way Android does for a home screen app: it goes to the background.
+    private void goBack() {
         webView.evaluateJavascript("window.handleBack ? window.handleBack() : false", value -> {
-            if (!"true".equals(value)) {
-                MainActivity.super.onBackPressed();
-            }
+            if (!"true".equals(value)) moveTaskToBack(true);
         });
     }
 
