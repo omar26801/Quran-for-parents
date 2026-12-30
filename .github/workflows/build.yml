@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main, claude/android-app]
+    branches: [main, claude/android-app, 'claude/project-thread-*']
   workflow_dispatch:
 
 permissions:
@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HAS_PLAY_KEY: ${{ secrets.PLAY_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -21,7 +23,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
 
       - uses: actions/setup-node@v4
         with:
@@ -45,6 +47,28 @@ jobs:
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk quran-hifz.apk
 
+      # The bundle for Google Play, signed with the upload key from the repository's secrets.
+      # It is kept as a workflow artifact only: it is uploaded to Play Console by hand, never to the public release.
+      - name: Play bundle
+        if: ${{ env.HAS_PLAY_KEY == 'true' }}
+        env:
+          PLAY_KEYSTORE_BASE64: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
+          PLAY_KEYSTORE_PASSWORD: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+          PLAY_KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
+        run: |
+          export PLAY_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          echo "$PLAY_KEYSTORE_BASE64" | base64 -d > "$PLAY_KEYSTORE"
+          gradle bundleRelease --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab quran-hifz-play.aab
+          rm -f "$PLAY_KEYSTORE"
+
+      - name: Keep Play bundle
+        if: ${{ hashFiles('quran-hifz-play.aab') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: quran-hifz-play-aab
+          path: quran-hifz-play.aab
+
       - uses: actions/upload-artifact@v4
         with:
           name: quran-hifz-apk
@@ -52,6 +76,7 @@ jobs:
 
       # A fixed "latest" release so the APK has one stable download link for the phone.
       - name: Publish latest release
+        if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/android-app' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
